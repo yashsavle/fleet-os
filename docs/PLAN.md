@@ -14,7 +14,7 @@ criteria pass locally or in CI.
 ## Phase 1 — Telemetry platform
 
 - [x] Ingest MQTT telemetry into Redpanda.
-- [ ] Persist telemetry and fleet-state views in ClickHouse.
+- [x] Persist telemetry and fleet-state views in ClickHouse.
 - [ ] Add Prometheus metrics, Grafana dashboards, and a documented load test.
 
 ## Phase 2 — Control plane and dashboard
