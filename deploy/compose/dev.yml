@@ -53,6 +53,34 @@ services:
         condition: service_healthy
     restart: "no"
 
+  clickhouse:
+    image: clickhouse:25.8.28.1@sha256:ea72c2ca1487386451e43525f7e5455811b62095914d8dd4775b1cda6c09d2e3
+    environment:
+      CLICKHOUSE_DB: fleetos
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      CLICKHOUSE_PASSWORD: fleetos-local-only
+      CLICKHOUSE_USER: fleetos
+    ports:
+      - "127.0.0.1:18123:8123"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ../clickhouse/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        - CMD
+        - clickhouse-client
+        - --user
+        - fleetos
+        - --password
+        - fleetos-local-only
+        - --query
+        - SELECT 1
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
   telemetry-ingester:
     build:
       context: ../..
@@ -68,6 +96,34 @@ services:
       - "127.0.0.1:18080:8080"
     depends_on:
       emqx:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+
+  telemetry-sink:
+    build:
+      context: ../..
+      dockerfile: services/telemetry-sink/Dockerfile
+    environment:
+      BATCH_SIZE: "250"
+      CLICKHOUSE_DATABASE: fleetos
+      CLICKHOUSE_PASSWORD: fleetos-local-only
+      CLICKHOUSE_TABLE: robot_telemetry
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: fleetos
+      FLUSH_INTERVAL: "1"
+      HTTP_ADDRESS: ":8080"
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_GROUP: fleetos-telemetry-sink-dev
+      KAFKA_TOPIC: fleetos.telemetry.v1
+    ports:
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      clickhouse:
         condition: service_healthy
       redpanda:
         condition: service_healthy
@@ -122,3 +178,22 @@ services:
     depends_on:
       redpanda:
         condition: service_healthy
+
+  clickhouse-probe:
+    profiles: ["test"]
+    build:
+      context: ../..
+      dockerfile: robot/agent/Dockerfile
+      target: test
+    command: ["python", "tests/integration/assert_clickhouse.py"]
+    environment:
+      CLICKHOUSE_PASSWORD: fleetos-local-only
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: fleetos
+      EXPECTED_FLEET_SIZE: "${FLEET_SIZE:-3}"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  clickhouse-data:
