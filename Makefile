@@ -22,14 +22,14 @@ lint: test-image
 	$(MAKE) go-lint
 
 go-lint:
-	docker run --rm --user "$$(id -u):$$(id -g)" -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/golangci-cache -e GOMODCACHE=/tmp/go-mod -v "$(CURDIR):/workspace" -w /workspace $(GOLANGCI_IMAGE) golangci-lint run ./services/telemetry-ingester/...
+	docker run --rm --user "$$(id -u):$$(id -g)" -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/golangci-cache -e GOMODCACHE=/tmp/go-mod -v "$(CURDIR):/workspace" -w /workspace $(GOLANGCI_IMAGE) golangci-lint run ./services/...
 
 test: test-image
 	docker run --rm $(TEST_IMAGE) python -m pytest tests/unit --cov=fleetos_robot --cov-branch --cov-fail-under=80
 	$(MAKE) go-test
 
 go-test:
-	docker run --rm --user "$$(id -u):$$(id -g)" -e GOCACHE=/tmp/go-cache -e GOMODCACHE=/tmp/go-mod -v "$(CURDIR):/workspace" -w /workspace $(GO_IMAGE) go test -race ./services/telemetry-ingester/...
+	docker run --rm --user "$$(id -u):$$(id -g)" -e GOCACHE=/tmp/go-cache -e GOMODCACHE=/tmp/go-mod -v "$(CURDIR):/workspace" -w /workspace $(GO_IMAGE) go test -race ./services/...
 
 integration-lite:
 	./tests/integration/run-lite.sh
