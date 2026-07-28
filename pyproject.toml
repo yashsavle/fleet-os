@@ -24,6 +24,9 @@ dev = [
   "ruff==0.9.4",
   "types-protobuf==5.29.1.20250403",
 ]
+load = [
+  "locust==2.44.4",
+]
 
 [tool.setuptools.packages.find]
 where = ["robot/src", "gen/python"]

@@ -13,6 +13,8 @@ __pycache__/
 coverage.xml
 htmlcov/
 integration.log
+load-test.log
+.artifacts/
 dist/
 build/
 *.egg-info/

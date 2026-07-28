@@ -132,6 +132,47 @@ services:
     init: true
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:19090:9090"
+    volumes:
+      - prometheus-data:/prometheus
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      telemetry-ingester:
+        condition: service_started
+      telemetry-sink:
+        condition: service_started
+    restart: unless-stopped
+
+  grafana:
+    build:
+      context: ../..
+      dockerfile: deploy/grafana/Dockerfile
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: fleetos-local-only
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:13000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    restart: unless-stopped
+
   robot-agent:
     build:
       context: ../..
@@ -195,5 +236,49 @@ services:
       clickhouse:
         condition: service_healthy
 
+  observability-probe:
+    profiles: ["test"]
+    build:
+      context: ../..
+      dockerfile: robot/agent/Dockerfile
+      target: test
+    command: ["python", "tests/integration/assert_observability.py"]
+    environment:
+      GRAFANA_PASSWORD: fleetos-local-only
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_USER: admin
+      PROMETHEUS_URL: http://prometheus:9090
+
+  load-generator:
+    profiles: ["load"]
+    build:
+      context: ../..
+      dockerfile: tests/load/Dockerfile
+    environment:
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      PUBLISH_HZ: "${PUBLISH_HZ:-10}"
+      RESULTS_DIR: /results
+    volumes:
+      - ../../.artifacts/load:/results
+
+  load-results-probe:
+    profiles: ["load"]
+    build:
+      context: ../..
+      dockerfile: robot/agent/Dockerfile
+      target: test
+    command: ["python", "tests/load/assert_results.py"]
+    environment:
+      CLICKHOUSE_PASSWORD: fleetos-local-only
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: fleetos
+      LOAD_USERS: "${LOAD_USERS:-50}"
+      RESULTS_DIR: /results
+    volumes:
+      - ../../.artifacts/load:/results
+
 volumes:
   clickhouse-data:
+  grafana-data:
+  prometheus-data:

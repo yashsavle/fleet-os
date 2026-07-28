@@ -6,7 +6,7 @@ GOLANGCI_IMAGE := golangci/golangci-lint:v1.64.8@sha256:2987913e27f4eca9c8a39129
 GO_IMAGE := golang:1.22.12-bookworm@sha256:3d699e4d15d0f8f13c9195c0632a16702b8cbdece2955af1c23b37ae5d55a253
 TEST_IMAGE := fleetos-robot-agent:test
 
-.PHONY: proto lint test go-lint go-test integration-lite dev down test-image
+.PHONY: proto lint test go-lint go-test integration-lite load-lite dev down test-image
 
 proto:
 	docker run --rm --user "$$(id -u):$$(id -g)" -e BUF_CACHE_DIR=/tmp/buf-cache -v "$(CURDIR):/workspace" -w /workspace $(BUF_IMAGE) generate
@@ -33,6 +33,9 @@ go-test:
 
 integration-lite:
 	./tests/integration/run-lite.sh
+
+load-lite:
+	./tests/load/run-lite.sh
 
 dev:
 	docker compose -f $(COMPOSE_FILE) up --build
