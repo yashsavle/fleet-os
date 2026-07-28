@@ -42,12 +42,12 @@ services:
 
   redpanda-init:
     image: docker.redpanda.com/redpandadata/redpanda:v24.3.5@sha256:8b2802411074676c96a81eb65483b29e63a212673023869e91fd41d728aaa278
+    entrypoint: ["/bin/sh", "-ec"]
     command:
-      - topic
-      - create
-      - fleetos.telemetry.v1
-      - -X
-      - brokers=redpanda:9092
+      - >-
+        /usr/bin/rpk topic describe fleetos.telemetry.v1 -X brokers=redpanda:9092
+        >/dev/null 2>&1 ||
+        /usr/bin/rpk topic create fleetos.telemetry.v1 -X brokers=redpanda:9092
     depends_on:
       redpanda:
         condition: service_healthy
