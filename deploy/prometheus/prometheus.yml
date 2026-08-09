@@ -3,6 +3,14 @@ global:
   evaluation_interval: 5s
 
 scrape_configs:
+  - job_name: mission-scheduler
+    static_configs:
+      - targets: ["mission-scheduler:8080"]
+
+  - job_name: fleet-registry
+    static_configs:
+      - targets: ["fleet-registry:8080"]
+
   - job_name: telemetry-ingester
     static_configs:
       - targets: ["telemetry-ingester:8080"]

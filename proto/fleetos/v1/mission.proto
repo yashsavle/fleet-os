@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package fleetos.v1;
+
+import "fleetos/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/yashsavle/fleet-os/gen/go/fleetos/v1;fleetosv1";
+
+// MissionState describes the durable mission lifecycle.
+enum MissionState {
+  // MISSION_STATE_UNSPECIFIED indicates a missing mission state.
+  MISSION_STATE_UNSPECIFIED = 0;
+  // MISSION_STATE_QUEUED indicates a mission waiting for a robot.
+  MISSION_STATE_QUEUED = 1;
+  // MISSION_STATE_ASSIGNED indicates a mission assigned to a robot.
+  MISSION_STATE_ASSIGNED = 2;
+  // MISSION_STATE_RUNNING indicates active robot execution.
+  MISSION_STATE_RUNNING = 3;
+  // MISSION_STATE_COMPLETED indicates successful execution.
+  MISSION_STATE_COMPLETED = 4;
+  // MISSION_STATE_FAILED indicates terminal unsuccessful execution.
+  MISSION_STATE_FAILED = 5;
+  // MISSION_STATE_CANCELLED indicates operator cancellation.
+  MISSION_STATE_CANCELLED = 6;
+}
+
+// Mission defines one durable unit of robot work.
+message Mission {
+  // mission_id uniquely identifies the mission.
+  string mission_id = 1;
+  // required_capability selects eligible robots.
+  string required_capability = 2;
+  // destination is the mission's planar target pose.
+  Pose2D destination = 3;
+  // state is the mission's current lifecycle state.
+  MissionState state = 4;
+  // assigned_robot_id identifies the selected robot when assigned.
+  string assigned_robot_id = 5;
+  // created_at records when the mission entered the queue.
+  google.protobuf.Timestamp created_at = 6;
+  // updated_at records the latest lifecycle transition.
+  google.protobuf.Timestamp updated_at = 7;
+  // failure_reason explains a terminal failure when present.
+  string failure_reason = 8;
+}
+
+// CreateMissionRequest submits one mission to the scheduler queue.
+message CreateMissionRequest {
+  // required_capability selects eligible robots.
+  string required_capability = 1;
+  // destination is the requested planar target pose.
+  Pose2D destination = 2;
+}
+
+// CreateMissionResponse returns the queued mission.
+message CreateMissionResponse {
+  // mission contains the newly queued mission.
+  Mission mission = 1;
+}
+
+// GetMissionRequest selects one mission by stable identity.
+message GetMissionRequest {
+  // mission_id identifies the requested mission.
+  string mission_id = 1;
+}
+
+// GetMissionResponse returns one mission.
+message GetMissionResponse {
+  // mission contains the requested durable record.
+  Mission mission = 1;
+}
+
+// ListMissionsResponse returns mission history in creation order.
+message ListMissionsRequest {}
+
+// ListMissionsResponse returns mission history in creation order.
+message ListMissionsResponse {
+  // missions contains all durable missions.
+  repeated Mission missions = 1;
+}
+
+// CancelMissionRequest requests cancellation of one non-terminal mission.
+message CancelMissionRequest {
+  // mission_id identifies the mission to cancel.
+  string mission_id = 1;
+}
+
+// CancelMissionResponse returns the updated mission.
+message CancelMissionResponse {
+  // mission contains the cancelled durable record.
+  Mission mission = 1;
+}
+
+// MissionSchedulerService owns mission queueing, assignment, and lifecycle state.
+service MissionSchedulerService {
+  // CreateMission validates and queues a mission.
+  rpc CreateMission(CreateMissionRequest) returns (CreateMissionResponse);
+  // GetMission returns one mission by ID.
+  rpc GetMission(GetMissionRequest) returns (GetMissionResponse);
+  // ListMissions returns durable mission history.
+  rpc ListMissions(ListMissionsRequest) returns (ListMissionsResponse);
+  // CancelMission cancels a non-terminal mission.
+  rpc CancelMission(CancelMissionRequest) returns (CancelMissionResponse);
+}

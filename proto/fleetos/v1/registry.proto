@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package fleetos.v1;
+
+import "fleetos/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/yashsavle/fleet-os/gen/go/fleetos/v1;fleetosv1";
+
+// RobotAvailability describes whether the control plane can assign work to a robot.
+enum RobotAvailability {
+  // ROBOT_AVAILABILITY_UNSPECIFIED indicates missing availability information.
+  ROBOT_AVAILABILITY_UNSPECIFIED = 0;
+  // ROBOT_AVAILABILITY_ONLINE indicates a recently heartbeating robot.
+  ROBOT_AVAILABILITY_ONLINE = 1;
+  // ROBOT_AVAILABILITY_OFFLINE indicates a robot whose heartbeat has expired.
+  ROBOT_AVAILABILITY_OFFLINE = 2;
+}
+
+// RobotCapability describes one stable capability advertised by a robot.
+message RobotCapability {
+  // name is the machine-readable capability name.
+  string name = 1;
+  // version is the capability implementation version.
+  string version = 2;
+}
+
+// RobotRecord is the control plane's durable view of a robot.
+message RobotRecord {
+  // robot_id uniquely identifies the robot throughout Fleet-OS.
+  string robot_id = 1;
+  // display_name is the operator-facing robot name.
+  string display_name = 2;
+  // capabilities lists work this robot can execute.
+  repeated RobotCapability capabilities = 3;
+  // availability indicates whether the robot is eligible for assignment.
+  RobotAvailability availability = 4;
+  // operating_state is the latest robot-reported activity.
+  RobotOperatingState operating_state = 5;
+  // pose is the latest robot-reported planar pose.
+  Pose2D pose = 6;
+  // battery_percent is the latest battery value in the inclusive range 0 through 100.
+  float battery_percent = 7;
+  // registered_at records when the robot first registered.
+  google.protobuf.Timestamp registered_at = 8;
+  // last_heartbeat_at records the latest accepted heartbeat.
+  google.protobuf.Timestamp last_heartbeat_at = 9;
+}
+
+// RegisterRobotRequest creates or refreshes a robot identity and capability manifest.
+message RegisterRobotRequest {
+  // robot_id uniquely identifies the registering robot.
+  string robot_id = 1;
+  // display_name is the operator-facing robot name.
+  string display_name = 2;
+  // capabilities lists work this robot can execute.
+  repeated RobotCapability capabilities = 3;
+}
+
+// RegisterRobotResponse returns the durable robot record.
+message RegisterRobotResponse {
+  // robot contains the registered control-plane record.
+  RobotRecord robot = 1;
+}
+
+// HeartbeatRobotRequest refreshes liveness and current scheduling attributes.
+message HeartbeatRobotRequest {
+  // robot_id identifies the heartbeating robot.
+  string robot_id = 1;
+  // observed_at records when the robot created this heartbeat.
+  google.protobuf.Timestamp observed_at = 2;
+  // operating_state is the robot's current activity.
+  RobotOperatingState operating_state = 3;
+  // pose is the robot's current planar pose.
+  Pose2D pose = 4;
+  // battery_percent is clamped to the inclusive range 0 through 100.
+  float battery_percent = 5;
+}
+
+// HeartbeatRobotResponse returns the refreshed robot record.
+message HeartbeatRobotResponse {
+  // robot contains the refreshed control-plane record.
+  RobotRecord robot = 1;
+}
+
+// GetRobotRequest selects one robot by stable identity.
+message GetRobotRequest {
+  // robot_id identifies the requested robot.
+  string robot_id = 1;
+}
+
+// GetRobotResponse returns one robot record.
+message GetRobotResponse {
+  // robot contains the requested record.
+  RobotRecord robot = 1;
+}
+
+// ListRobotsResponse returns the current fleet registry.
+message ListRobotsRequest {}
+
+// ListRobotsResponse returns the current fleet registry.
+message ListRobotsResponse {
+  // robots contains all registered robots ordered by robot ID.
+  repeated RobotRecord robots = 1;
+}
+
+// FleetRegistryService owns robot identity, capabilities, and liveness.
+service FleetRegistryService {
+  // RegisterRobot creates or refreshes a robot identity.
+  rpc RegisterRobot(RegisterRobotRequest) returns (RegisterRobotResponse);
+  // HeartbeatRobot updates liveness and scheduling attributes.
+  rpc HeartbeatRobot(HeartbeatRobotRequest) returns (HeartbeatRobotResponse);
+  // GetRobot returns one robot by ID.
+  rpc GetRobot(GetRobotRequest) returns (GetRobotResponse);
+  // ListRobots returns the registered fleet.
+  rpc ListRobots(ListRobotsRequest) returns (ListRobotsResponse);
+}

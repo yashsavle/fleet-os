@@ -29,10 +29,10 @@ check_http() {
 trap cleanup EXIT INT TERM
 
 docker compose -f "$compose_file" build \
-  robot-agent telemetry-ingester telemetry-sink grafana telemetry-probe redpanda-probe \
-  clickhouse-probe observability-probe
+  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler grafana telemetry-probe redpanda-probe \
+  clickhouse-probe observability-probe registry-probe
 if ! docker compose -f "$compose_file" up -d --wait \
-  emqx redpanda clickhouse telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
+  emqx redpanda clickhouse postgres fleet-registry mission-scheduler telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
   dump_logs
   exit 1
 fi
@@ -41,8 +41,17 @@ if ! check_http "telemetry ingester health" http://127.0.0.1:18080/healthz \
   || ! check_http "telemetry ingester readiness" http://127.0.0.1:18080/readyz \
   || ! check_http "telemetry sink health" http://127.0.0.1:18081/healthz \
   || ! check_http "telemetry sink readiness" http://127.0.0.1:18081/readyz \
+  || ! check_http "fleet registry health" http://127.0.0.1:18082/healthz \
+  || ! check_http "fleet registry readiness" http://127.0.0.1:18082/readyz \
+  || ! check_http "mission scheduler health" http://127.0.0.1:18084/healthz \
+  || ! check_http "mission scheduler readiness" http://127.0.0.1:18084/readyz \
   || ! check_http "Prometheus readiness" http://127.0.0.1:19090/-/ready \
   || ! check_http "Grafana health" http://127.0.0.1:13000/api/health; then
+  dump_logs
+  exit 1
+fi
+
+if ! docker compose -f "$compose_file" run --rm registry-probe; then
   dump_logs
   exit 1
 fi

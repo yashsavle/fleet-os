@@ -36,7 +36,9 @@ def validate() -> bool:
         for target in active_targets
         if target["health"] == "up"
     }
-    if not {"telemetry-ingester", "telemetry-sink"}.issubset(healthy_jobs):
+    if not {"fleet-registry", "mission-scheduler", "telemetry-ingester", "telemetry-sink"}.issubset(
+        healthy_jobs
+    ):
         return False
 
     query = urllib.parse.urlencode(
@@ -45,6 +47,14 @@ def validate() -> bool:
     metrics = get_json(f"{PROMETHEUS_URL}/api/v1/query?{query}")
     assert isinstance(metrics, dict)
     if not metrics["data"]["result"]:
+        return False
+
+    registry_query = urllib.parse.urlencode(
+        {"query": "fleetos_fleet_registry_requests_total"}
+    )
+    registry_metrics = get_json(f"{PROMETHEUS_URL}/api/v1/query?{registry_query}")
+    assert isinstance(registry_metrics, dict)
+    if not registry_metrics["data"]["result"]:
         return False
 
     health = get_json(f"{GRAFANA_URL}/api/health")
@@ -79,7 +89,7 @@ def main() -> None:
         try:
             if validate():
                 print(
-                    "validated Prometheus targets, Fleet-OS metrics, Grafana data sources, "
+                    "validated four Prometheus targets, Fleet-OS metrics, Grafana data sources, "
                     "and two provisioned dashboards"
                 )
                 return

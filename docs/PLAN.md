@@ -20,6 +20,10 @@ criteria pass locally or in CI.
 ## Phase 2 — Control plane and dashboard
 
 - [ ] Build fleet registry, mission scheduler, API gateway, and Postgres schemas.
+  - [x] Define registry and mission gRPC contracts and initialize the Postgres control-plane schema.
+  - [x] Ship the Postgres-backed fleet registry with live gRPC and observability acceptance probes.
+  - [x] Ship transactional capability/battery/distance-aware mission assignment and history.
+  - [ ] Ship the API gateway service.
 - [ ] Connect the React dashboard exclusively to the API gateway.
 - [ ] Add fault manager, Alertmanager, and the five-robot mission E2E test.
 
