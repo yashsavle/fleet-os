@@ -23,7 +23,7 @@ criteria pass locally or in CI.
   - [x] Define registry and mission gRPC contracts and initialize the Postgres control-plane schema.
   - [x] Ship the Postgres-backed fleet registry with live gRPC and observability acceptance probes.
   - [x] Ship transactional capability/battery/distance-aware mission assignment and history.
-  - [ ] Ship the API gateway service.
+  - [x] Ship the API gateway REST/WebSocket boundary with exact-origin browser policy.
 - [ ] Connect the React dashboard exclusively to the API gateway.
 - [ ] Add fault manager, Alertmanager, and the five-robot mission E2E test.
 
