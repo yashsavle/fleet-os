@@ -12,20 +12,40 @@ dump_logs() {
   cat integration.log
 }
 
+check_http() {
+  label="$1"
+  url="$2"
+  attempt=1
+  while ! curl --fail --silent --show-error "$url" >/dev/null; do
+    if [ "$attempt" -ge 20 ]; then
+      echo "$label did not become ready at $url" >&2
+      return 1
+    fi
+    attempt=$((attempt + 1))
+    sleep 0.5
+  done
+}
+
 trap cleanup EXIT INT TERM
 
 docker compose -f "$compose_file" build \
-  robot-agent telemetry-ingester telemetry-sink telemetry-probe redpanda-probe clickhouse-probe
+  robot-agent telemetry-ingester telemetry-sink grafana telemetry-probe redpanda-probe \
+  clickhouse-probe observability-probe
 if ! docker compose -f "$compose_file" up -d --wait \
-  emqx redpanda clickhouse telemetry-ingester telemetry-sink robot-agent; then
+  emqx redpanda clickhouse telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
   dump_logs
   exit 1
 fi
 
-curl --fail --silent http://127.0.0.1:18080/healthz >/dev/null
-curl --fail --silent http://127.0.0.1:18080/readyz >/dev/null
-curl --fail --silent http://127.0.0.1:18081/healthz >/dev/null
-curl --fail --silent http://127.0.0.1:18081/readyz >/dev/null
+if ! check_http "telemetry ingester health" http://127.0.0.1:18080/healthz \
+  || ! check_http "telemetry ingester readiness" http://127.0.0.1:18080/readyz \
+  || ! check_http "telemetry sink health" http://127.0.0.1:18081/healthz \
+  || ! check_http "telemetry sink readiness" http://127.0.0.1:18081/readyz \
+  || ! check_http "Prometheus readiness" http://127.0.0.1:19090/-/ready \
+  || ! check_http "Grafana health" http://127.0.0.1:13000/api/health; then
+  dump_logs
+  exit 1
+fi
 
 if ! docker compose -f "$compose_file" run --rm telemetry-probe; then
   dump_logs
@@ -38,6 +58,11 @@ if ! docker compose -f "$compose_file" run --rm redpanda-probe; then
 fi
 
 if ! docker compose -f "$compose_file" run --rm clickhouse-probe; then
+  dump_logs
+  exit 1
+fi
+
+if ! docker compose -f "$compose_file" run --rm observability-probe; then
   dump_logs
   exit 1
 fi
@@ -56,6 +81,11 @@ if ! docker compose -f "$compose_file" run --rm redpanda-probe; then
 fi
 
 if ! docker compose -f "$compose_file" run --rm clickhouse-probe; then
+  dump_logs
+  exit 1
+fi
+
+if ! docker compose -f "$compose_file" run --rm observability-probe; then
   dump_logs
   exit 1
 fi
@@ -87,4 +117,4 @@ if [ "$exit_code" -ne 0 ]; then
   exit 1
 fi
 
-echo "lite integration passed: MQTT, Redpanda, ClickHouse, reconnect, readiness, and graceful shutdown"
+echo "lite integration passed: MQTT, Redpanda, ClickHouse, Prometheus, Grafana, reconnect, readiness, and graceful shutdown"

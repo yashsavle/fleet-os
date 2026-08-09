@@ -22,6 +22,8 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+      - name: Pull pinned Buf image
+        run: .github/scripts/docker-pull-retry.sh bufbuild/buf:1.47.2@sha256:c14957e613e9b95c4bf462fa73afdee48e13a67b8014ed1f951e5615492d457d
       - name: Check formatting
         run: docker run --rm -v "$PWD:/workspace" -w /workspace bufbuild/buf:1.47.2@sha256:c14957e613e9b95c4bf462fa73afdee48e13a67b8014ed1f951e5615492d457d format --diff --exit-code
       - name: Lint contracts

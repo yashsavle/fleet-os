@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: telemetry-ingester
+    static_configs:
+      - targets: ["telemetry-ingester:8080"]
+
+  - job_name: telemetry-sink
+    static_configs:
+      - targets: ["telemetry-sink:8080"]
