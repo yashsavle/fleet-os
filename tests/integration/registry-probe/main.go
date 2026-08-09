@@ -2,11 +2,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/gorilla/websocket"
 	fleetosv1 "github.com/yashsavle/fleet-os/gen/go/fleetos/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -72,7 +78,59 @@ func main() {
 	if _, err := scheduler.CancelMission(ctx, &fleetosv1.CancelMissionRequest{MissionId: created.GetMission().GetMissionId()}); err != nil {
 		fail("cancel mission", err)
 	}
-	fmt.Println("control-plane probe passed: registry persistence and deterministic mission assignment")
+	verifyGateway(ctx)
+	fmt.Println("control-plane probe passed: registry, scheduling, REST, and WebSocket boundaries")
+}
+
+func verifyGateway(ctx context.Context) {
+	client := &http.Client{Timeout: 5 * time.Second}
+	robots := request(ctx, client, http.MethodGet, "http://api-gateway:8080/api/v1/robots", nil)
+	if !bytes.Contains(robots, []byte("probe-robot")) {
+		fail("gateway robots", fmt.Errorf("probe robot missing"))
+	}
+	payload := []byte(`{"required_capability":"transport","destination":{"x_m":6,"y_m":1}}`)
+	mission := request(ctx, client, http.MethodPost, "http://api-gateway:8080/api/v1/missions", payload)
+	if !bytes.Contains(mission, []byte("MISSION_STATE_ASSIGNED")) || !bytes.Contains(mission, []byte("probe-robot")) {
+		fail("gateway mission", fmt.Errorf("mission was not assigned: %s", mission))
+	}
+	header := http.Header{"Origin": []string{"http://127.0.0.1:13001"}}
+	connection, _, err := websocket.DefaultDialer.DialContext(ctx, "ws://api-gateway:8080/api/v1/ws", header)
+	if err != nil {
+		fail("gateway websocket", err)
+	}
+	defer connection.Close()
+	_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, snapshot, err := connection.ReadMessage()
+	if err != nil {
+		fail("gateway websocket snapshot", err)
+	}
+	var document map[string]json.RawMessage
+	if err := json.Unmarshal(snapshot, &document); err != nil || document["robots"] == nil || document["missions"] == nil {
+		fail("gateway websocket JSON", fmt.Errorf("invalid snapshot: %s", snapshot))
+	}
+}
+
+func request(ctx context.Context, client *http.Client, method, url string, body []byte) []byte {
+	request, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(body))
+	if err != nil {
+		fail("create HTTP request", err)
+	}
+	if len(body) > 0 {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		fail("gateway HTTP request", err)
+	}
+	defer response.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		fail("read gateway response", err)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		fail("gateway HTTP status", fmt.Errorf("%s: %s", response.Status, strings.TrimSpace(string(payload))))
+	}
+	return payload
 }
 
 func fail(operation string, err error) {

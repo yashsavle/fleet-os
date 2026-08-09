@@ -19,4 +19,5 @@ Local endpoints:
 - Fleet registry gRPC: `127.0.0.1:19093`
 - Mission scheduler health/metrics: `http://127.0.0.1:18084`
 - Mission scheduler gRPC: `127.0.0.1:19094`
+- API gateway REST/WebSocket: `http://127.0.0.1:18085/api/v1`
 - Postgres: `127.0.0.1:15432`

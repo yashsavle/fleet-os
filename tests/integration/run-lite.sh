@@ -29,10 +29,10 @@ check_http() {
 trap cleanup EXIT INT TERM
 
 docker compose -f "$compose_file" build \
-  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler grafana telemetry-probe redpanda-probe \
+  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler api-gateway grafana telemetry-probe redpanda-probe \
   clickhouse-probe observability-probe registry-probe
 if ! docker compose -f "$compose_file" up -d --wait \
-  emqx redpanda clickhouse postgres fleet-registry mission-scheduler telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
+  emqx redpanda clickhouse postgres fleet-registry mission-scheduler api-gateway telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
   dump_logs
   exit 1
 fi
@@ -45,6 +45,8 @@ if ! check_http "telemetry ingester health" http://127.0.0.1:18080/healthz \
   || ! check_http "fleet registry readiness" http://127.0.0.1:18082/readyz \
   || ! check_http "mission scheduler health" http://127.0.0.1:18084/healthz \
   || ! check_http "mission scheduler readiness" http://127.0.0.1:18084/readyz \
+  || ! check_http "API gateway health" http://127.0.0.1:18085/healthz \
+  || ! check_http "API gateway readiness" http://127.0.0.1:18085/readyz \
   || ! check_http "Prometheus readiness" http://127.0.0.1:19090/-/ready \
   || ! check_http "Grafana health" http://127.0.0.1:13000/api/health; then
   dump_logs
@@ -126,4 +128,4 @@ if [ "$exit_code" -ne 0 ]; then
   exit 1
 fi
 
-echo "lite integration passed: MQTT, Redpanda, ClickHouse, Prometheus, Grafana, reconnect, readiness, and graceful shutdown"
+echo "lite integration passed: control-plane REST/WS, MQTT, Redpanda, ClickHouse, observability, reconnect, readiness, and graceful shutdown"

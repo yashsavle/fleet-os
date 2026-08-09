@@ -135,6 +135,25 @@ services:
     init: true
     restart: unless-stopped
 
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: services/api-gateway/Dockerfile
+    environment:
+      ALLOWED_ORIGIN: http://127.0.0.1:13001
+      HTTP_ADDRESS: ":8080"
+      REGISTRY_ADDRESS: fleet-registry:9090
+      SCHEDULER_ADDRESS: mission-scheduler:9090
+    ports:
+      - "127.0.0.1:18085:8080"
+    depends_on:
+      fleet-registry:
+        condition: service_started
+      mission-scheduler:
+        condition: service_started
+    init: true
+    restart: unless-stopped
+
   telemetry-ingester:
     build:
       context: ../..
@@ -313,6 +332,8 @@ services:
       fleet-registry:
         condition: service_started
       mission-scheduler:
+        condition: service_started
+      api-gateway:
         condition: service_started
 
   load-generator:
