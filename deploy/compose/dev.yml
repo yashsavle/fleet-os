@@ -154,6 +154,25 @@ services:
     init: true
     restart: unless-stopped
 
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: dashboard/Dockerfile
+      target: runtime
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:18085/api/v1
+    ports:
+      - "127.0.0.1:13001:8080"
+    depends_on:
+      api-gateway:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   telemetry-ingester:
     build:
       context: ../..
@@ -165,6 +184,9 @@ services:
       MQTT_CLIENT_ID: fleetos-telemetry-ingester-dev
       MQTT_TOPIC: fleetos/v1/robots/+/telemetry
       MQTT_URL: tcp://emqx:1883
+      REGISTRY_ADDRESS: fleet-registry:9090
+      DEFAULT_ROBOT_CAPABILITY: transport
+      DEFAULT_ROBOT_CAPABILITY_VERSION: "1"
     ports:
       - "127.0.0.1:18080:8080"
     depends_on:
@@ -174,6 +196,8 @@ services:
         condition: service_healthy
       redpanda-init:
         condition: service_completed_successfully
+      fleet-registry:
+        condition: service_started
     init: true
     restart: unless-stopped
 

@@ -29,10 +29,10 @@ check_http() {
 trap cleanup EXIT INT TERM
 
 docker compose -f "$compose_file" build \
-  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler api-gateway grafana telemetry-probe redpanda-probe \
+  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler api-gateway dashboard grafana telemetry-probe redpanda-probe \
   clickhouse-probe observability-probe registry-probe
 if ! docker compose -f "$compose_file" up -d --wait \
-  emqx redpanda clickhouse postgres fleet-registry mission-scheduler api-gateway telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
+  emqx redpanda clickhouse postgres fleet-registry mission-scheduler api-gateway dashboard telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
   dump_logs
   exit 1
 fi
@@ -47,6 +47,7 @@ if ! check_http "telemetry ingester health" http://127.0.0.1:18080/healthz \
   || ! check_http "mission scheduler readiness" http://127.0.0.1:18084/readyz \
   || ! check_http "API gateway health" http://127.0.0.1:18085/healthz \
   || ! check_http "API gateway readiness" http://127.0.0.1:18085/readyz \
+  || ! check_http "dashboard health" http://127.0.0.1:13001/healthz \
   || ! check_http "Prometheus readiness" http://127.0.0.1:19090/-/ready \
   || ! check_http "Grafana health" http://127.0.0.1:13000/api/health; then
   dump_logs
@@ -62,6 +63,19 @@ if ! docker compose -f "$compose_file" run --rm telemetry-probe; then
   dump_logs
   exit 1
 fi
+
+robots_payload="$(curl --fail --silent --show-error http://127.0.0.1:18085/api/v1/robots)"
+for robot_id in robot-001 robot-002 robot-003; do
+  case "$robots_payload" in
+    *"$robot_id"*) ;;
+    *)
+      dump_logs
+      echo "$robot_id was not projected into the fleet registry" >&2
+      exit 1
+      ;;
+  esac
+done
+echo "validated live registry state for 3 robots"
 
 if ! docker compose -f "$compose_file" run --rm redpanda-probe; then
   dump_logs
@@ -128,4 +142,4 @@ if [ "$exit_code" -ne 0 ]; then
   exit 1
 fi
 
-echo "lite integration passed: control-plane REST/WS, MQTT, Redpanda, ClickHouse, observability, reconnect, readiness, and graceful shutdown"
+echo "lite integration passed: live fleet state, REST/WS, MQTT, Redpanda, ClickHouse, observability, reconnect, readiness, and graceful shutdown"
