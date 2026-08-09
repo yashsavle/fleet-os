@@ -81,6 +81,43 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  postgres:
+    image: postgres:16.8-bookworm@sha256:301bcb60b8a3ee4ab7e147932723e3abd1cef53516ce5210b39fd9fe5e3602ae
+    environment:
+      POSTGRES_DB: fleetos
+      POSTGRES_PASSWORD: fleetos-local-only
+      POSTGRES_USER: fleetos
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleetos -d fleetos"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  fleet-registry:
+    build:
+      context: ../..
+      dockerfile: services/fleet-registry/Dockerfile
+      target: runtime
+    environment:
+      DATABASE_URL: postgres://fleetos:fleetos-local-only@postgres:5432/fleetos?sslmode=disable
+      GRPC_ADDRESS: ":9090"
+      HTTP_ADDRESS: ":8080"
+    ports:
+      - "127.0.0.1:18082:8080"
+      - "127.0.0.1:19093:9090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
   telemetry-ingester:
     build:
       context: ../..
@@ -249,6 +286,16 @@ services:
       GRAFANA_USER: admin
       PROMETHEUS_URL: http://prometheus:9090
 
+  registry-probe:
+    profiles: ["test"]
+    build:
+      context: ../..
+      dockerfile: services/fleet-registry/Dockerfile
+      target: probe
+    depends_on:
+      fleet-registry:
+        condition: service_started
+
   load-generator:
     profiles: ["load"]
     build:
@@ -281,4 +328,5 @@ services:
 volumes:
   clickhouse-data:
   grafana-data:
+  postgres-data:
   prometheus-data:

@@ -8,9 +8,9 @@ deployments, and an AI diagnostics copilot, all deployed on Kubernetes with full
 > v1 proved the concept: 6 AGVs in simulation with a live dashboard and LLM fault diagnosis.
 > v2 re-architects it into the kind of platform that operates real robot fleets in production.
 
-**Status:** Phase 1 telemetry platform complete. MQTT telemetry flows through Redpanda into
-ClickHouse, Prometheus scrapes the Go services, and Grafana ships with live fleet and robot
-dashboards. See [Roadmap](#roadmap-and-phases).
+**Status:** Phase 2 control-plane work is in progress. The Phase 1 telemetry platform is complete,
+and the Postgres-backed fleet registry now provides versioned gRPC registration, heartbeat, and
+fleet-query APIs. See [Roadmap](#roadmap-and-phases).
 
 ## Development quick start
 
@@ -35,7 +35,8 @@ The development broker binds MQTT to `127.0.0.1:1883`, the EMQX dashboard to
 `http://127.0.0.1:18083`, Redpanda's Kafka API to `127.0.0.1:19092`, and ingester health and
 metrics to `http://127.0.0.1:18080`. ClickHouse HTTP is available at
 `http://127.0.0.1:18123`, sink health and metrics at `http://127.0.0.1:18081`, Prometheus at
-`http://127.0.0.1:19090`, and the provisioned Grafana UI at
+`http://127.0.0.1:19090`, Postgres at `127.0.0.1:15432`, fleet-registry health and metrics at
+`http://127.0.0.1:18082`, its internal gRPC API at `127.0.0.1:19093`, and the provisioned Grafana UI at
 `http://127.0.0.1:13000/d/fleet-overview`. See
 [local observability](docs/observability.md) and the
 [Phase 1 load-test result](docs/load/phase1-lite.md). Anonymous plaintext MQTT and local
