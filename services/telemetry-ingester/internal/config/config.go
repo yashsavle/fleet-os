@@ -15,18 +15,24 @@ const (
 	defaultKafkaBrokers = "redpanda:9092"
 	defaultKafkaTopic   = "fleetos.telemetry.v1"
 	defaultHTTPAddress  = ":8080"
+	defaultRegistryAddr = "fleet-registry:9090"
+	defaultCapability   = "transport"
+	defaultCapabilityV  = "1"
 	defaultConnectWait  = 15 * time.Second
 )
 
 // Config contains all process configuration.
 type Config struct {
-	MQTTURL        string
-	MQTTClientID   string
-	MQTTTopic      string
-	KafkaBrokers   []string
-	KafkaTopic     string
-	HTTPAddress    string
-	ConnectTimeout time.Duration
+	MQTTURL                  string
+	MQTTClientID             string
+	MQTTTopic                string
+	KafkaBrokers             []string
+	KafkaTopic               string
+	HTTPAddress              string
+	RegistryAddress          string
+	DefaultCapability        string
+	DefaultCapabilityVersion string
+	ConnectTimeout           time.Duration
 }
 
 // Load reads configuration from environment variables and applies safe defaults.
@@ -37,13 +43,16 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		MQTTURL:        stringEnv("MQTT_URL", defaultMQTTURL),
-		MQTTClientID:   stringEnv("MQTT_CLIENT_ID", "fleetos-telemetry-ingester"),
-		MQTTTopic:      stringEnv("MQTT_TOPIC", defaultMQTTTopic),
-		KafkaBrokers:   splitNonEmpty(stringEnv("KAFKA_BROKERS", defaultKafkaBrokers)),
-		KafkaTopic:     stringEnv("KAFKA_TOPIC", defaultKafkaTopic),
-		HTTPAddress:    stringEnv("HTTP_ADDRESS", defaultHTTPAddress),
-		ConnectTimeout: timeout,
+		MQTTURL:                  stringEnv("MQTT_URL", defaultMQTTURL),
+		MQTTClientID:             stringEnv("MQTT_CLIENT_ID", "fleetos-telemetry-ingester"),
+		MQTTTopic:                stringEnv("MQTT_TOPIC", defaultMQTTTopic),
+		KafkaBrokers:             splitNonEmpty(stringEnv("KAFKA_BROKERS", defaultKafkaBrokers)),
+		KafkaTopic:               stringEnv("KAFKA_TOPIC", defaultKafkaTopic),
+		HTTPAddress:              stringEnv("HTTP_ADDRESS", defaultHTTPAddress),
+		RegistryAddress:          stringEnv("REGISTRY_ADDRESS", defaultRegistryAddr),
+		DefaultCapability:        stringEnv("DEFAULT_ROBOT_CAPABILITY", defaultCapability),
+		DefaultCapabilityVersion: stringEnv("DEFAULT_ROBOT_CAPABILITY_VERSION", defaultCapabilityV),
+		ConnectTimeout:           timeout,
 	}
 
 	if cfg.MQTTURL == "" || cfg.MQTTClientID == "" || cfg.MQTTTopic == "" {
@@ -52,8 +61,11 @@ func Load() (Config, error) {
 	if len(cfg.KafkaBrokers) == 0 || cfg.KafkaTopic == "" {
 		return Config{}, fmt.Errorf("Kafka brokers and topic must be non-empty")
 	}
-	if cfg.HTTPAddress == "" {
-		return Config{}, fmt.Errorf("HTTP address must be non-empty")
+	if cfg.HTTPAddress == "" || cfg.RegistryAddress == "" {
+		return Config{}, fmt.Errorf("HTTP and registry addresses must be non-empty")
+	}
+	if cfg.DefaultCapability == "" || cfg.DefaultCapabilityVersion == "" {
+		return Config{}, fmt.Errorf("default robot capability and version must be non-empty")
 	}
 
 	return cfg, nil

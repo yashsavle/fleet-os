@@ -19,6 +19,16 @@ type fakeProducer struct {
 	sourceTopic string
 }
 
+type fakeFleetState struct {
+	err       error
+	telemetry *fleetosv1.RobotTelemetry
+}
+
+func (s *fakeFleetState) Update(_ context.Context, telemetry *fleetosv1.RobotTelemetry) error {
+	s.telemetry = telemetry
+	return s.err
+}
+
 func (p *fakeProducer) Produce(_ context.Context, robotID string, payload []byte, sourceTopic string) error {
 	p.robotID = robotID
 	p.payload = payload
@@ -29,9 +39,24 @@ func (p *fakeProducer) Produce(_ context.Context, robotID string, payload []byte
 func newTestHandler(producer Producer) *Handler {
 	return NewHandler(
 		producer,
+		&fakeFleetState{},
 		NewMetrics(prometheus.NewRegistry()),
 		slog.New(slog.NewJSONHandler(io.Discard, nil)),
 	)
+}
+
+func TestHandleProjectsFleetStateWithoutBlockingTelemetry(t *testing.T) {
+	producer := &fakeProducer{}
+	state := &fakeFleetState{err: errors.New("registry unavailable")}
+	handler := NewHandler(producer, state, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	payload := telemetryPayload(t, "robot-001")
+
+	if err := handler.Handle(context.Background(), "fleetos/v1/robots/robot-001/telemetry", payload); err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if state.telemetry.GetRobotId() != "robot-001" || producer.robotID != "robot-001" {
+		t.Fatal("telemetry was not sent to both durable and live projections")
+	}
 }
 
 func telemetryPayload(t *testing.T, robotID string) []byte {

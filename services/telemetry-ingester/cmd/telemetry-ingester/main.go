@@ -13,8 +13,11 @@ import (
 	"github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/health"
 	"github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/httpserver"
 	"github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/ingest"
+	registrysync "github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/registry"
 	"github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/source"
 	"github.com/yashsavle/fleet-os/services/telemetry-ingester/internal/stream"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -44,8 +47,16 @@ func main() {
 	}
 	cancel()
 
-	registry := prometheus.NewRegistry()
-	handler := ingest.NewHandler(producer, ingest.NewMetrics(registry), logger)
+	registryConnection, err := grpc.NewClient(cfg.RegistryAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		logger.Error("create fleet registry client", "error", err)
+		os.Exit(1)
+	}
+	defer registryConnection.Close()
+	fleetState := registrysync.NewSyncer(registryConnection, cfg.DefaultCapability, cfg.DefaultCapabilityVersion)
+
+	metricsRegistry := prometheus.NewRegistry()
+	handler := ingest.NewHandler(producer, fleetState, ingest.NewMetrics(metricsRegistry), logger)
 	mqttSource := source.NewMQTTSource(
 		cfg.MQTTURL,
 		cfg.MQTTClientID,
@@ -55,7 +66,7 @@ func main() {
 		readiness,
 		logger,
 	)
-	server := httpserver.New(cfg.HTTPAddress, readiness, registry)
+	server := httpserver.New(cfg.HTTPAddress, readiness, metricsRegistry)
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.Run(ctx) }()
