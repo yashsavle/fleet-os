@@ -17,4 +17,6 @@ Local endpoints:
 - Telemetry sink health/metrics: `http://127.0.0.1:18081`
 - Fleet registry health/metrics: `http://127.0.0.1:18082`
 - Fleet registry gRPC: `127.0.0.1:19093`
+- Mission scheduler health/metrics: `http://127.0.0.1:18084`
+- Mission scheduler gRPC: `127.0.0.1:19094`
 - Postgres: `127.0.0.1:15432`

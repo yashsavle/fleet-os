@@ -56,7 +56,23 @@ func main() {
 	if !found {
 		fail("list", fmt.Errorf("probe robot missing"))
 	}
-	fmt.Println("fleet registry probe passed: register, heartbeat, and list persisted through Postgres")
+	schedulerConnection, err := grpc.NewClient("mission-scheduler:9090", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		fail("connect scheduler", err)
+	}
+	defer schedulerConnection.Close()
+	scheduler := fleetosv1.NewMissionSchedulerServiceClient(schedulerConnection)
+	created, err := scheduler.CreateMission(ctx, &fleetosv1.CreateMissionRequest{RequiredCapability: "transport", Destination: &fleetosv1.Pose2D{XM: 4, YM: 2}})
+	if err != nil {
+		fail("create mission", err)
+	}
+	if created.GetMission().GetState() != fleetosv1.MissionState_MISSION_STATE_ASSIGNED || created.GetMission().GetAssignedRobotId() != "probe-robot" {
+		fail("mission assignment", fmt.Errorf("unexpected response: %v", created.GetMission()))
+	}
+	if _, err := scheduler.CancelMission(ctx, &fleetosv1.CancelMissionRequest{MissionId: created.GetMission().GetMissionId()}); err != nil {
+		fail("cancel mission", err)
+	}
+	fmt.Println("control-plane probe passed: registry persistence and deterministic mission assignment")
 }
 
 func fail(operation string, err error) {

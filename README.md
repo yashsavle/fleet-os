@@ -36,7 +36,8 @@ The development broker binds MQTT to `127.0.0.1:1883`, the EMQX dashboard to
 metrics to `http://127.0.0.1:18080`. ClickHouse HTTP is available at
 `http://127.0.0.1:18123`, sink health and metrics at `http://127.0.0.1:18081`, Prometheus at
 `http://127.0.0.1:19090`, Postgres at `127.0.0.1:15432`, fleet-registry health and metrics at
-`http://127.0.0.1:18082`, its internal gRPC API at `127.0.0.1:19093`, and the provisioned Grafana UI at
+`http://127.0.0.1:18082`, its internal gRPC API at `127.0.0.1:19093`, mission-scheduler health
+and metrics at `http://127.0.0.1:18084`, its internal gRPC API at `127.0.0.1:19094`, and the provisioned Grafana UI at
 `http://127.0.0.1:13000/d/fleet-overview`. See
 [local observability](docs/observability.md) and the
 [Phase 1 load-test result](docs/load/phase1-lite.md). Anonymous plaintext MQTT and local

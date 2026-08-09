@@ -36,7 +36,7 @@ def validate() -> bool:
         for target in active_targets
         if target["health"] == "up"
     }
-    if not {"fleet-registry", "telemetry-ingester", "telemetry-sink"}.issubset(
+    if not {"fleet-registry", "mission-scheduler", "telemetry-ingester", "telemetry-sink"}.issubset(
         healthy_jobs
     ):
         return False
@@ -89,7 +89,7 @@ def main() -> None:
         try:
             if validate():
                 print(
-                    "validated three Prometheus targets, Fleet-OS metrics, Grafana data sources, "
+                    "validated four Prometheus targets, Fleet-OS metrics, Grafana data sources, "
                     "and two provisioned dashboards"
                 )
                 return
