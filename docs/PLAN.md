@@ -26,7 +26,7 @@ criteria pass locally or in CI.
   - [x] Ship the API gateway REST/WebSocket boundary with exact-origin browser policy.
 - [x] Connect the React dashboard exclusively to the API gateway.
   - [x] Project live robot telemetry into the registry so the operator console shows the real lite fleet.
-- [ ] Add fault manager, Alertmanager, and the five-robot mission E2E test.
+- [x] Add fault manager, Alertmanager, and the five-robot mission E2E test.
 
 ## Phase 3 — Cloud and delivery
 

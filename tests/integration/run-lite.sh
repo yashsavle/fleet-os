@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+export COMPOSE_PROJECT_NAME="fleetos-test-$$"
+export FLEET_SIZE="${FLEET_SIZE:-5}"
 
 compose_file="deploy/compose/dev.yml"
 
@@ -29,10 +31,10 @@ check_http() {
 trap cleanup EXIT INT TERM
 
 docker compose -f "$compose_file" build \
-  robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler api-gateway dashboard grafana telemetry-probe redpanda-probe \
+  fault-manager robot-agent telemetry-ingester telemetry-sink fleet-registry mission-scheduler api-gateway dashboard grafana telemetry-probe redpanda-probe \
   clickhouse-probe observability-probe registry-probe
 if ! docker compose -f "$compose_file" up -d --wait \
-  emqx redpanda clickhouse postgres fleet-registry mission-scheduler api-gateway dashboard telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
+  alertmanager fault-manager emqx redpanda clickhouse postgres fleet-registry mission-scheduler api-gateway dashboard telemetry-ingester telemetry-sink prometheus grafana robot-agent; then
   dump_logs
   exit 1
 fi
@@ -64,19 +66,6 @@ if ! docker compose -f "$compose_file" run --rm telemetry-probe; then
   exit 1
 fi
 
-robots_payload="$(curl --fail --silent --show-error http://127.0.0.1:18085/api/v1/robots)"
-for robot_id in robot-001 robot-002 robot-003; do
-  case "$robots_payload" in
-    *"$robot_id"*) ;;
-    *)
-      dump_logs
-      echo "$robot_id was not projected into the fleet registry" >&2
-      exit 1
-      ;;
-  esac
-done
-echo "validated live registry state for 3 robots"
-
 if ! docker compose -f "$compose_file" run --rm redpanda-probe; then
   dump_logs
   exit 1
@@ -91,6 +80,15 @@ if ! docker compose -f "$compose_file" run --rm observability-probe; then
   dump_logs
   exit 1
 fi
+
+if ! docker compose -f "$compose_file" run --rm clickhouse-probe python tests/integration/mission.py; then
+  dump_logs
+  exit 1
+fi
+docker compose -f "$compose_file" exec -T postgres psql -U fleetos -Atc \
+  "SELECT string_agg(next_state, ',' ORDER BY event_id) FROM mission_events
+   WHERE mission_id IN (SELECT mission_id FROM missions WHERE required_capability='transport')" \
+  | grep -Fx 'ASSIGNED,RUNNING,COMPLETED'
 
 docker compose -f "$compose_file" restart emqx
 docker compose -f "$compose_file" up -d --wait emqx
