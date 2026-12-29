@@ -229,6 +229,26 @@ services:
     init: true
     restart: unless-stopped
 
+  alertmanager:
+    image: prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    command: ["--config.file=/etc/alertmanager/fleet.yml", "--cluster.listen-address="]
+    volumes:
+      - ../alertmanager.yml:/etc/alertmanager/fleet.yml:ro
+    restart: unless-stopped
+
+  fault-manager:
+    build:
+      context: ../..
+      dockerfile: robot/agent/Dockerfile
+      target: runtime
+    command: ["python", "manager.py"]
+    depends_on:
+      emqx:
+        condition: service_healthy
+      alertmanager:
+        condition: service_started
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
     command:
