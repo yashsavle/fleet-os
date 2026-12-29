@@ -1,7 +1,7 @@
 # Local development stack
 
-Run `make dev` to start EMQX, Redpanda, ClickHouse, Postgres, fleet-registry, the telemetry
-ingester, the telemetry sink, and three lite robots. MQTT, Kafka, database ports, service health, and the EMQX dashboard bind
+Run `make dev` to start EMQX, Redpanda, ClickHouse, Postgres, the control plane, React dashboard,
+telemetry services, and three lite robots. MQTT, Kafka, database ports, service health, and the EMQX dashboard bind
 only to localhost. Anonymous plaintext MQTT and the local database password are accepted solely
 inside this development stack; cloud deployments require TLS, per-robot authentication, and
 secret-managed database credentials.
@@ -20,4 +20,5 @@ Local endpoints:
 - Mission scheduler health/metrics: `http://127.0.0.1:18084`
 - Mission scheduler gRPC: `127.0.0.1:19094`
 - API gateway REST/WebSocket: `http://127.0.0.1:18085/api/v1`
+- React control center: `http://127.0.0.1:13001`
 - Postgres: `127.0.0.1:15432`

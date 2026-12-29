@@ -8,9 +8,9 @@ deployments, and an AI diagnostics copilot, all deployed on Kubernetes with full
 > v1 proved the concept: 6 AGVs in simulation with a live dashboard and LLM fault diagnosis.
 > v2 re-architects it into the kind of platform that operates real robot fleets in production.
 
-**Status:** Phase 2 control-plane work is in progress. The Phase 1 telemetry platform is complete,
-and the Postgres-backed fleet registry now provides versioned gRPC registration, heartbeat, and
-fleet-query APIs. See [Roadmap](#roadmap-and-phases).
+**Status:** Phase 2 control-plane work is in progress. The registry, scheduler, API gateway, and
+React operator console are live; the next slice is fault management plus the five-robot mission
+E2E test. See [Roadmap](#roadmap-and-phases).
 
 ## Development quick start
 
@@ -38,9 +38,9 @@ metrics to `http://127.0.0.1:18080`. ClickHouse HTTP is available at
 `http://127.0.0.1:19090`, Postgres at `127.0.0.1:15432`, fleet-registry health and metrics at
 `http://127.0.0.1:18082`, its internal gRPC API at `127.0.0.1:19093`, mission-scheduler health
 and metrics at `http://127.0.0.1:18084`, its internal gRPC API at `127.0.0.1:19094`, and the
-provisioned Grafana UI at `http://127.0.0.1:13000/d/fleet-overview`. The dashboard-facing API
-gateway is available at `http://127.0.0.1:18085/api/v1`; dashboard code must use this boundary
-exclusively. See
+provisioned Grafana UI at `http://127.0.0.1:13000/d/fleet-overview`. The React control center is
+available at `http://127.0.0.1:13001`; its API gateway is
+`http://127.0.0.1:18085/api/v1`, and dashboard code must use this boundary exclusively. See
 [local observability](docs/observability.md) and the
 [Phase 1 load-test result](docs/load/phase1-lite.md). Anonymous plaintext MQTT and local
 development passwords are private-network conveniences. Cloud deployments require TLS,
