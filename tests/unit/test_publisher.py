@@ -1,9 +1,11 @@
+import time
 from typing import Any
 
 import paho.mqtt.client as mqtt
 import pytest
 from paho.mqtt.enums import MQTTErrorCode
 
+from fleetos.v1.command_pb2 import RobotCommand
 from fleetos_robot.agent.config import AgentSettings
 from fleetos_robot.agent.publisher import MqttTelemetryPublisher, PublishError
 
@@ -25,6 +27,7 @@ class FakeMqttClient:
     def __init__(self, *, connection_fails: bool = False) -> None:
         self.connection_fails = connection_fails
         self.publish_rc = mqtt.MQTT_ERR_SUCCESS
+        self.on_message: Any = None
         self.on_connect: Any = None
         self.on_disconnect: Any = None
         self.loop_started = False
@@ -38,6 +41,9 @@ class FakeMqttClient:
     def connect_async(self, host: str, port: int, keepalive: int) -> None:
         assert host == "broker"
         assert (port, keepalive) == (1883, 30)
+
+    def subscribe(self, topic: str, qos: int) -> None:
+        assert topic.endswith("/+/commands") and qos == 1
 
     def loop_start(self) -> None:
         self.loop_started = True
@@ -115,3 +121,21 @@ def test_disconnect_callback_marks_publisher_unavailable(monkeypatch: pytest.Mon
     client.on_disconnect(client, None, None, FakeReasonCode(), None)
 
     assert not publisher._connected.is_set()
+
+def test_command_watchdog(monkeypatch: pytest.MonkeyPatch) -> None:
+    publisher, client = make_publisher(monkeypatch)
+    cmd = RobotCommand(command_id="one", robot_id="robot-001")
+    cmd.issued_at.FromNanoseconds(time.time_ns())
+    cmd.velocity.linear_mps = 0.5
+    msg = mqtt.MQTTMessage(topic=b"fleetos/v1/robots/robot-001/commands")
+    msg.payload = cmd.SerializeToString()
+    client.on_message(client, None, msg)
+    assert publisher.velocity(cmd.robot_id) == (0.5, 0)
+    cmd.stop.SetInParent()
+    msg.payload = cmd.SerializeToString()
+    client.on_message(client, None, msg)
+    assert publisher.velocity(cmd.robot_id) == (0.5, 0)
+    monkeypatch.setattr(time, "time_ns", lambda: cmd.issued_at.ToNanoseconds() + 10**9)
+    assert publisher.velocity(cmd.robot_id) == (0, 0)
+    msg.payload = b"\xff"
+    client.on_message(client, None, msg)

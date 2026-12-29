@@ -3,6 +3,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"google.golang.org/protobuf/proto"
 	"log/slog"
 	"net"
 	"os"
@@ -41,6 +44,41 @@ func main() {
 		logger.Error("listen for gRPC", "error", err)
 		os.Exit(1)
 	}
+	broker := os.Getenv("MQTT_URL")
+	if broker == "" {
+		broker = "tcp://emqx:1883"
+	}
+	client := mqtt.NewClient(mqtt.NewClientOptions().AddBroker(broker).SetClientID("fleetos-scheduler").SetConnectRetry(true).SetAutoReconnect(true))
+	client.Connect()
+	defer client.Disconnect(250)
+	go func() {
+		ticker := time.NewTicker(200 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if !client.IsConnectionOpen() {
+					continue
+				}
+				err := database.Control(ctx, func(cmd *fleetosv1.RobotCommand) error {
+					data, err := proto.Marshal(cmd)
+					if err != nil {
+						return err
+					}
+					token := client.Publish("fleetos/v1/robots/"+cmd.RobotId+"/commands", 1, false, data)
+					if !token.WaitTimeout(500 * time.Millisecond) {
+						return errors.New("command acknowledgement timeout")
+					}
+					return token.Error()
+				})
+				if err != nil {
+					logger.Warn("mission control", "error", err)
+				}
+			}
+		}
+	}()
 	metrics := prometheus.NewRegistry()
 	grpcServer := grpc.NewServer()
 	fleetosv1.RegisterMissionSchedulerServiceServer(grpcServer, service.New(database, metrics))

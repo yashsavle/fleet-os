@@ -30,7 +30,7 @@ func main() {
 	client := fleetosv1.NewFleetRegistryServiceClient(connection)
 	registered, err := client.RegisterRobot(ctx, &fleetosv1.RegisterRobotRequest{
 		RobotId: "probe-robot", DisplayName: "Integration Probe",
-		Capabilities: []*fleetosv1.RobotCapability{{Name: "transport", Version: "1"}},
+		Capabilities: []*fleetosv1.RobotCapability{{Name: "probe-only", Version: "1"}},
 	})
 	if err != nil {
 		fail("register", err)
@@ -68,7 +68,7 @@ func main() {
 	}
 	defer schedulerConnection.Close()
 	scheduler := fleetosv1.NewMissionSchedulerServiceClient(schedulerConnection)
-	created, err := scheduler.CreateMission(ctx, &fleetosv1.CreateMissionRequest{RequiredCapability: "transport", Destination: &fleetosv1.Pose2D{XM: 4, YM: 2}})
+	created, err := scheduler.CreateMission(ctx, &fleetosv1.CreateMissionRequest{RequiredCapability: "probe-only", Destination: &fleetosv1.Pose2D{XM: 4, YM: 2}})
 	if err != nil {
 		fail("create mission", err)
 	}
@@ -88,7 +88,7 @@ func verifyGateway(ctx context.Context) {
 	if !bytes.Contains(robots, []byte("probe-robot")) {
 		fail("gateway robots", fmt.Errorf("probe robot missing"))
 	}
-	payload := []byte(`{"required_capability":"transport","destination":{"x_m":6,"y_m":1}}`)
+	payload := []byte(`{"required_capability":"probe-only","destination":{"x_m":6,"y_m":1}}`)
 	mission := request(ctx, client, http.MethodPost, "http://api-gateway:8080/api/v1/missions", payload)
 	if !bytes.Contains(mission, []byte("MISSION_STATE_ASSIGNED")) || !bytes.Contains(mission, []byte("probe-robot")) {
 		fail("gateway mission", fmt.Errorf("mission was not assigned: %s", mission))

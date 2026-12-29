@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import structlog
@@ -23,12 +24,15 @@ class SimulatedRobot:
     robot_id: str
     backend: MotionBackend
     sequence: int = 0
+    had_fault: bool = False
 
 
 class FleetAgent:
     """Runs a deterministic lite fleet and publishes typed observations."""
 
-    def __init__(self, settings: AgentSettings, publisher: TelemetryPublisher) -> None:
+    def __init__(self, settings: AgentSettings, publisher: TelemetryPublisher,
+                 velocity: Callable[[str], tuple[float, float]] | None = None) -> None:
+        self._velocity = velocity
         self._settings = settings
         self._publisher = publisher
         self._robots = [
@@ -50,6 +54,8 @@ class FleetAgent:
             common_pb2.ROBOT_OPERATING_STATE_FAULT
             if state.faults
             else common_pb2.ROBOT_OPERATING_STATE_MOVING
+            if state.linear_mps or state.angular_rps
+            else common_pb2.ROBOT_OPERATING_STATE_IDLE
         )
         return telemetry_pb2.RobotTelemetry(
             robot_id=robot.robot_id,
@@ -74,11 +80,18 @@ class FleetAgent:
     async def _publish_step(self, dt_s: float) -> None:
         for robot in self._robots:
             robot.sequence += 1
+            if self._velocity:
+                robot.backend.set_velocity(*self._velocity(robot.robot_id))
             state = robot.backend.step(dt_s)
             message = self._telemetry(robot, state)
             topic = f"fleetos/v1/robots/{robot.robot_id}/telemetry"
             try:
-                await self._publisher.publish(topic, message.SerializeToString())
+                data = message.SerializeToString()
+                await self._publisher.publish(topic, data)
+                if message.active_faults or robot.had_fault or robot.sequence % 5 == 1:
+                    fault_topic = f"fleetos/v1/robots/{robot.robot_id}/faults"
+                    await self._publisher.publish(fault_topic, data)
+                    robot.had_fault = bool(message.active_faults)
             except PublishError as error:
                 LOGGER.warning(
                     "telemetry_publish_failed",
