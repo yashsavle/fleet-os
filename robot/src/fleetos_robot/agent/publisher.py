@@ -1,14 +1,18 @@
 """MQTT telemetry publisher with reconnect support."""
 
 import asyncio
+import math
 import socket
 import threading
+import time
 from typing import Any, Protocol
 
 import paho.mqtt.client as mqtt
 import structlog
+from google.protobuf.message import DecodeError
 from paho.mqtt.enums import CallbackAPIVersion
 
+from fleetos.v1 import command_pb2
 from fleetos_robot.agent.config import AgentSettings
 
 LOGGER = structlog.get_logger(__name__)
@@ -44,8 +48,34 @@ class MqttTelemetryPublisher:
             protocol=mqtt.MQTTv5,
         )
         self._client.reconnect_delay_set(min_delay=1, max_delay=10)
+        self._commands: dict[str, tuple[int, float, float]] = {}
+        self._client.on_message = self._receive
         self._client.on_connect = self._on_connect
         self._client.on_disconnect = self._on_disconnect
+
+    def _receive(self, _client: mqtt.Client, _: Any, msg: mqtt.MQTTMessage) -> None:
+        try:
+            cmd = command_pb2.RobotCommand.FromString(msg.payload)
+        except DecodeError:
+            return
+        issued = cmd.issued_at.ToNanoseconds()
+        key = cmd.robot_id
+        if (
+            msg.retain or not cmd.command_id or not cmd.WhichOneof("payload")
+            or msg.topic != f"fleetos/v1/robots/{key}/commands"
+            or not 0 <= time.time_ns() - issued < 1_000_000_000
+            or issued <= self._commands.get(key, (0, 0, 0))[0]
+        ):
+            return
+        linear, angular = cmd.velocity.linear_mps, cmd.velocity.angular_rps
+        if math.isfinite(linear) and math.isfinite(angular):
+            self._commands[key] = (issued, linear, angular)
+
+    def velocity(self, robot_id: str) -> tuple[float, float]:
+        issued, linear, angular = self._commands.get(robot_id, (0, 0.0, 0.0))
+        if time.time_ns() - issued >= 1_000_000_000:
+            return 0.0, 0.0
+        return linear, angular
 
     def _on_connect(
         self,
@@ -58,6 +88,7 @@ class MqttTelemetryPublisher:
         if reason_code.is_failure:
             LOGGER.error("mqtt_connection_rejected", reason_code=str(reason_code))
             return
+        _client.subscribe("fleetos/v1/robots/+/commands", qos=1)
         self._connected.set()
         LOGGER.info("mqtt_connected", host=self._settings.mqtt_host)
 

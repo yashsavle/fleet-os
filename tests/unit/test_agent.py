@@ -26,6 +26,9 @@ class RecordingPublisher:
         if self.fail_first:
             self.fail_first = False
             raise PublishError("temporary disconnect")
+        if topic.endswith("/faults"):
+            assert not telemetry_pb2.RobotTelemetry.FromString(payload).active_faults
+            return
         self.messages.append((topic, payload))
         if len(self.messages) >= 3:
             self.stop_event.set()

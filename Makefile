@@ -17,15 +17,15 @@ test-image:
 lint: test-image dashboard-check
 	docker run --rm -v "$(CURDIR):/workspace" -w /workspace $(BUF_IMAGE) format --diff --exit-code
 	docker run --rm -v "$(CURDIR):/workspace" -w /workspace $(BUF_IMAGE) lint
-	docker run --rm $(TEST_IMAGE) python -m ruff check robot tests
-	docker run --rm $(TEST_IMAGE) python -m mypy robot/src tests/unit
+	docker run --rm $(TEST_IMAGE) python -m ruff check robot tests manager.py
+	docker run --rm $(TEST_IMAGE) python -m mypy robot/src tests/unit manager.py
 	$(MAKE) go-lint
 
 go-lint:
 	docker run --rm --user "$$(id -u):$$(id -g)" -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/golangci-cache -e GOMODCACHE=/tmp/go-mod -v "$(CURDIR):/workspace" -w /workspace $(GOLANGCI_IMAGE) golangci-lint run ./services/...
 
 test: test-image
-	docker run --rm $(TEST_IMAGE) python -m pytest tests/unit --cov=fleetos_robot --cov-branch --cov-fail-under=80
+	docker run --rm $(TEST_IMAGE) python -m pytest tests/unit --cov=fleetos_robot --cov=manager --cov-branch --cov-fail-under=80
 	$(MAKE) go-test
 
 go-test:

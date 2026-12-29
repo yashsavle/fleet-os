@@ -15,6 +15,8 @@ COPY gen/python ./gen/python
 
 RUN python -m pip install --no-cache-dir .
 
+COPY services/fault-manager/manager.py ./manager.py
+ENV PYTHONPATH=/app
 USER 10001:10001
 
 CMD ["python", "-m", "fleetos_robot.agent.main"]

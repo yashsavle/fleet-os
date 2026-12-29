@@ -45,6 +45,9 @@ func (p *Postgres) Create(ctx context.Context, missionID, capability string, des
 	err = tx.QueryRow(ctx, `
 		SELECT robot_id FROM robots
 		WHERE availability = 'ONLINE' AND operating_state = 'IDLE'
+		  AND last_heartbeat_at > now() - interval '5 seconds'
+		  AND NOT EXISTS (SELECT 1 FROM missions WHERE assigned_robot_id=robots.robot_id
+		                  AND state IN ('ASSIGNED','RUNNING'))
 		  AND capabilities @> jsonb_build_array(jsonb_build_object('name', $1::text))
 		ORDER BY battery_percent DESC,
 			sqrt(power(x_m - $2, 2) + power(y_m - $3, 2)) ASC,

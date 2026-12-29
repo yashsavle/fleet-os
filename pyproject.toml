@@ -37,7 +37,7 @@ addopts = "-ra --strict-config --strict-markers"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 cache_dir = "/tmp/fleetos-pytest-cache"
-pythonpath = ["robot/src", "gen/python"]
+pythonpath = ["robot/src", "gen/python", "services/fault-manager"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -49,7 +49,7 @@ cache-dir = "/tmp/fleetos-ruff-cache"
 select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["fleetos", "fleetos_robot"]
+known-first-party = ["fleetos", "fleetos_robot", "manager"]
 
 [tool.mypy]
 python_version = "3.11"

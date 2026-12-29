@@ -28,7 +28,7 @@ async def _run() -> None:
     for process_signal in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(process_signal, stop_event.set)
     publisher = MqttTelemetryPublisher(settings)
-    await FleetAgent(settings, publisher).run(stop_event)
+    await FleetAgent(settings, publisher, publisher.velocity).run(stop_event)
 
 
 def main() -> None:

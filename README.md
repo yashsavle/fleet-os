@@ -8,9 +8,8 @@ deployments, and an AI diagnostics copilot, all deployed on Kubernetes with full
 > v1 proved the concept: 6 AGVs in simulation with a live dashboard and LLM fault diagnosis.
 > v2 re-architects it into the kind of platform that operates real robot fleets in production.
 
-**Status:** Phase 2 control-plane work is in progress. The registry, scheduler, API gateway, and
-React operator console are live; the next slice is fault management plus the five-robot mission
-E2E test. See [Roadmap](#roadmap-and-phases).
+**Status:** The lite control plane supports mission execution, fleet monitoring and
+[fault routing](services/fault-manager/README.md). See the [delivery checklist](docs/PLAN.md).
 
 ## Development quick start
 
@@ -18,8 +17,11 @@ Prerequisite: Docker Desktop with Compose v2. The development path is containeri
 host Python, Go, or Buf installation is not required.
 
 ```bash
-# Run contract, Python, and Go checks plus the live MQTT-to-ClickHouse integration.
+# With the dev stack stopped, run quality checks and a five-robot mission.
 make lint test integration-lite
+
+# Repeat the gateway mission at the Phase 2 demo size.
+FLEET_SIZE=10 make integration-lite
 
 # Start the telemetry platform, observability stack, and three lite robots at 5 Hz.
 make dev
@@ -30,6 +32,10 @@ make load-lite
 # Stop the local stack and remove its containers.
 make down
 ```
+
+Open [Fleet command](http://127.0.0.1:13001) after starting development. Wait for
+three online robots, set X to 2 and Y to 1, then dispatch a mission. The selected
+robot moves from the shared origin and stops at the target. The queue shows completion.
 
 The development broker binds MQTT to `127.0.0.1:1883`, the EMQX dashboard to
 `http://127.0.0.1:18083`, Redpanda's Kafka API to `127.0.0.1:19092`, and ingester health and

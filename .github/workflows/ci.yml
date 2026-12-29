@@ -51,11 +51,11 @@ jobs:
       - name: Build test image
         run: make test-image
       - name: Ruff
-        run: docker run --rm fleetos-robot-agent:test python -m ruff check robot tests
+        run: docker run --rm fleetos-robot-agent:test python -m ruff check robot tests manager.py
       - name: Mypy
-        run: docker run --rm fleetos-robot-agent:test python -m mypy robot/src tests/unit
+        run: docker run --rm fleetos-robot-agent:test python -m mypy robot/src tests/unit manager.py
       - name: Unit tests
-        run: docker run --rm fleetos-robot-agent:test python -m pytest tests/unit --cov=fleetos_robot --cov-branch --cov-fail-under=80
+        run: docker run --rm fleetos-robot-agent:test python -m pytest tests/unit --cov=fleetos_robot --cov=manager --cov-branch --cov-fail-under=80
 
   go:
     name: Go quality
@@ -80,7 +80,17 @@ jobs:
         run: make dashboard-check
 
   integration-lite:
-    name: Three-robot integration
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: 3
+            label: Three-robot integration
+          - size: 5
+            label: Five-robot integration
+    name: ${{ matrix.label }}
+    env:
+      FLEET_SIZE: ${{ matrix.size }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -92,7 +102,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: integration-logs
+          name: integration-logs-${{ matrix.size }}
           path: integration.log
           if-no-files-found: ignore
           retention-days: 7
