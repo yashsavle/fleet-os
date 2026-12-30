@@ -166,7 +166,7 @@ Gazebo Classic 11 (v1) is EOL and is fully removed.
 |---|---|---|
 | Robot middleware | ROS 2 (Humble → Jazzy), Python + C++ nodes | Industry standard; C++ for the hot loop (motion), Python elsewhere |
 | Robot↔cloud transport | MQTT (EMQX), TLS, Protobuf payloads | The pattern used by real AMR fleets; schema'd contracts |
-| Stream backbone | Redpanda (Kafka API, single binary, ARM-friendly) | Kafka semantics without the JVM footprint; fits 24 GB free tier |
+| Stream backbone | Redpanda (Kafka API, single binary, ARM-friendly) | Kafka semantics without the JVM footprint |
 | Telemetry store | ClickHouse | Columnar, brutal ingest rates, powers copilot queries |
 | Control-plane state | PostgreSQL | Boring and correct |
 | Control-plane services | Go (registry, scheduler, OTA, gateway) + Python (fault-manager, copilot) | Go shows range beyond Python; gRPC contracts in `proto/` |
@@ -203,7 +203,7 @@ fleet-os/
 ├── deploy/
 │   ├── compose/               # Local dev: docker compose up = full system with lite sim
 │   ├── helm/                  # One chart per service + umbrella chart
-│   └── terraform/             # OCI free-tier: VCN, 2× A1 VMs, k3s bootstrap via cloud-init
+│   └── terraform/             # planned: OCI VCN, one A1 VM, k3s bootstrap via cloud-init
 ├── sim/
 │   ├── gz/                    # Gazebo Harmonic worlds + bridge
 │   └── isaac/                 # Isaac Sim scene, extension scripts, its own README + video
@@ -220,7 +220,8 @@ fleet-os/
 
 ## Deployment and free-tier hosting
 
-Goal: the **entire system publicly reachable at $0/month**, provisioned by Terraform.
+Start with the [local Helm deployment](deploy/helm/README.md). The cloud goal is a $0 demo
+with only the dashboard, authenticated gateway and authenticated Grafana reachable publicly.
 
 | Piece | Where | Free tier reality |
 |---|---|---|
@@ -230,15 +231,18 @@ Goal: the **entire system publicly reachable at $0/month**, provisioned by Terra
 | Dashboard | Cloudflare Pages (or GitHub Pages) | Free, global CDN |
 | TLS + DNS | Cloudflare (free) + cert-manager/Let's Encrypt | Free |
 | Optional managed observability | Grafana Cloud free tier (10k series) | Offload if the VMs get tight |
-| Gazebo demo mode | Run locally / short-lived GCP spot VM with $300 trial credits | Not kept running; recorded for the demo video |
+| Gazebo demo mode | Run locally | Record for the demo video |
 | Isaac Sim | Local RTX machine only | Recorded demo, never "deployed" |
 
 When the tenancy quota permits two A1 nodes, the **HA/chaos demo** drains or kills the node
 running the scheduler mid-mission and asserts the fleet finishes every mission after failover.
 The same test remains runnable locally with k3d when only a single cloud node is available.
 
-Fallbacks if OCI capacity is unavailable in-region: (1) single 4-OCPU A1 VM + k3s with two
-simulated "zones" via node taints, (2) GCP/AWS trial credits for the recorded HA demo.
+Before provisioning, use `oci session authenticate --region us-sanjose-1 --profile-name fleetos`.
+Verify the home region, Always Free eligibility, actual remaining limits, A1 availability and
+the full Terraform plan before any apply. Cap combined usage at 2 OCPUs, 12 GB RAM and 200 GB
+of storage including boot volumes. If any check is uncertain, stay local. No account upgrades,
+paid services or trial credits.
 
 ---
 

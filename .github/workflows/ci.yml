@@ -13,6 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  packaging:
+    name: Helm and image definitions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: docker buildx bake --print
+      - run: sh deploy/helm/local.sh lint
+
   contracts:
     name: Protobuf contracts
     runs-on: ubuntu-24.04

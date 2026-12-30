@@ -31,7 +31,9 @@ criteria pass locally or in CI.
 ## Phase 3 — Cloud and delivery
 
 - [ ] Provision an OCI k3s demo environment with Terraform.
-- [ ] Package services with Helm and publish multi-architecture images to GHCR.
+- [x] Build eight application images locally for Linux AMD64 and ARM64.
+- [x] Deploy the Helm stack to local k3d and verify missions, telemetry and alerts after restart.
+- [ ] Verify publication of both architectures to GHCR after the first main build.
 - [ ] Deploy protected release tags and host the dashboard on Cloudflare Pages.
 
 ## Phase 4 — OTA orchestration

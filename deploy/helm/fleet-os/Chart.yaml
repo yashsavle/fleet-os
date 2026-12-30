@@ -1,0 +1,4 @@
+apiVersion: v2
+name: fleet-os
+description: Single-node local lite fleet
+version: 0.1.0

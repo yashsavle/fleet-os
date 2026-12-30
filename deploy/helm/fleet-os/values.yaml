@@ -1,0 +1,73 @@
+registry: fleetos
+tag: local
+appPullPolicy: Never
+fleetSize: 3
+workloads:
+  postgres:
+    image: postgres:16.8-bookworm@sha256:301bcb60b8a3ee4ab7e147932723e3abd1cef53516ce5210b39fd9fe5e3602ae
+    ports: [5432]
+    env: {POSTGRES_USER: fleetos, POSTGRES_DB: fleetos, POSTGRES_PASSWORD: fleetos-local-only}
+    files:
+      postgres.sql: /docker-entrypoint-initdb.d/001.sql
+  emqx:
+    image: emqx/emqx:5.8.4@sha256:c7da53f8de64f9d932b09b581c9b43e758d734d0c5a867511ce4452ef6b9b15a
+    ports: [1883]
+    env: {EMQX_NODE__NAME: "emqx@127.0.0.1", ERL_FLAGS: "+S 2:2"}
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.3.5@sha256:8b2802411074676c96a81eb65483b29e63a212673023869e91fd41d728aaa278
+    ports: [9092]
+    args: ["redpanda", "start", "--overprovisioned", "--smp=1", "--memory=512M", "--reserve-memory=0M", "--node-id=0", "--check=false", "--kafka-addr=0.0.0.0:9092", "--advertise-kafka-addr=redpanda:9092", "--set", "redpanda.auto_create_topics_enabled=true"]
+  clickhouse:
+    image: clickhouse:25.8.28.1@sha256:ea72c2ca1487386451e43525f7e5455811b62095914d8dd4775b1cda6c09d2e3
+    ports: [8123, 9000]
+    env: {CLICKHOUSE_USER: fleetos, CLICKHOUSE_DB: fleetos, CLICKHOUSE_PASSWORD: fleetos-local-only}
+    files:
+      clickhouse.sql: /docker-entrypoint-initdb.d/001.sql
+  alertmanager:
+    image: prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+    ports: [9093]
+    args: ["--config.file=/etc/alertmanager/fleet.yml", "--cluster.listen-address="]
+    files:
+      alertmanager.yml: /etc/alertmanager/fleet.yml
+  prometheus:
+    image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
+    ports: [9090]
+    files:
+      prometheus.yml: /etc/prometheus/prometheus.yml
+  grafana:
+    ports: [3000]
+    env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_USERS_ALLOW_SIGN_UP: "false"}
+    files:
+      datasources.yml: /etc/grafana/provisioning/datasources/datasources.yml
+      dashboards.yml: /etc/grafana/provisioning/dashboards/dashboards.yml
+      fleet-overview.json: /var/lib/grafana/dashboards/fleet-overview.json
+      robot-detail.json: /var/lib/grafana/dashboards/robot-detail.json
+  fleet-registry:
+    ports: [8080, 9090]
+    check: /readyz
+    needs: [postgres:5432]
+  mission-scheduler:
+    ports: [8080, 9090]
+    check: /readyz
+    needs: [postgres:5432, emqx:1883]
+  api-gateway:
+    ports: [8080]
+    check: /readyz
+    env: {ALLOWED_ORIGIN: "http://127.0.0.1:13001"}
+  telemetry-ingester:
+    ports: [8080]
+    check: /readyz
+    needs: [redpanda:9092, emqx:1883]
+  telemetry-sink:
+    ports: [8080]
+    check: /readyz
+    needs: [redpanda:9092, clickhouse:8123]
+    env: {CLICKHOUSE_PASSWORD: fleetos-local-only, CLICKHOUSE_USER: fleetos}
+  robot-agent:
+    needs: [emqx:1883]
+  fault-manager:
+    app: robot-agent
+    command: ["python", "manager.py"]
+  dashboard:
+    ports: [8080]
+    check: /healthz
