@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fleet-config
+data:
+{{ (.Files.Glob "files/*").AsConfig | indent 2 }}
+{{- range $name, $w := .Values.workloads }}
+{{- if $w.ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+  {{- range $w.ports }}
+    - name: tcp-{{ . }}
+      port: {{ . }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+      annotations:
+        config-hash: {{ ($.Files.Glob "files/*").AsConfig | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- if $w.needs }}
+      initContainers:
+        - name: wait
+          image: "{{ $.Values.registry }}/robot-agent:{{ $.Values.tag }}"
+          imagePullPolicy: {{ $.Values.appPullPolicy }}
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket,time
+              for endpoint in {{ $w.needs | toJson }}:
+                  host,port = endpoint.split(":")
+                  while True:
+                      try:
+                          socket.create_connection((host,int(port)),2).close()
+                          break
+                      except OSError:
+                          time.sleep(2)
+        {{- if or (eq $name "telemetry-ingester") (eq $name "telemetry-sink") }}
+        - name: ensure-topic
+          image: {{ $.Values.workloads.redpanda.image | quote }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              for attempt in 1 2 3 4 5; do
+                rpk topic describe fleetos.telemetry.v1 -X brokers=redpanda:9092 && exit 0
+                {{- if eq $name "telemetry-ingester" }}
+                rpk topic create fleetos.telemetry.v1 -X brokers=redpanda:9092 && exit 0
+                {{- end }}
+                sleep 2
+              done
+              exit 1
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ default (printf "%s/%s:%s" $.Values.registry (default $name $w.app) $.Values.tag) $w.image | quote }}
+          imagePullPolicy: {{ if $w.image }}IfNotPresent{{ else }}{{ $.Values.appPullPolicy }}{{ end }}
+          {{- if $w.command }}
+          command: {{ $w.command | toJson }}
+          {{- end }}
+          {{- if $w.args }}
+          args: {{ $w.args | toJson }}
+          {{- end }}
+          {{- if or $w.env (eq $name "robot-agent") }}
+          env:
+            {{- if eq $name "robot-agent" }}
+            - name: FLEET_SIZE
+              value: {{ $.Values.fleetSize | quote }}
+            {{- end }}
+            {{- range $key, $value := $w.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
+          {{- if $w.ports }}
+          readinessProbe:
+            periodSeconds: 3
+            {{- if $w.check }}
+            httpGet:
+              path: {{ $w.check }}
+              port: 8080
+            {{- else }}
+            tcpSocket:
+              port: {{ first $w.ports }}
+            {{- end }}
+          {{- end }}
+          {{- if $w.files }}
+          volumeMounts:
+            {{- range $key, $path := $w.files }}
+            - name: config
+              mountPath: {{ $path }}
+              subPath: {{ $key }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: fleet-config
+          {{- end }}
+{{- end }}
